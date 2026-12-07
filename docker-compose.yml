@@ -1,0 +1,6 @@
+# Services are added phase by phase:
+#   test-data  :8103  (phase 2)
+#   ci-triage  :8102  (phase 3)
+#   knowledge  :8101  (phase 4)
+#   gateway    :8000  (phase 5, the only port exposed to clients)
+services: {}
