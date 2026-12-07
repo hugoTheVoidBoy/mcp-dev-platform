@@ -9,6 +9,7 @@ Testing layers and the MCP Inspector: [docs/TESTING.md](docs/TESTING.md).
 
 ## Layout
 - `gateway/`: MCP server facing clients; proxies to department servers listed in `registry.yaml`.
+- `servers/_mcp.py`: shared plumbing (errors to `ToolError`, stdio/HTTP startup).
 - `servers/knowledge/`: RAG over mounted repos and docs (SQLite FTS5 + vectors).
 - `servers/ci_triage/`: JUnit results and logs.
 - `servers/test_data/`: lab measurements (header map → clean → validate → SQLite).

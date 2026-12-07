@@ -27,6 +27,19 @@ server. The gateway merges their tools and enforces shared rules on every call.
 - **Expected errors reach the model, crashes do not.** Servers raise MCP `ToolError` with a clear
   message (e.g. the valid run IDs); unexpected exceptions stay in the server log.
 - **MCP Python SDK 2.x** (`MCPServer`, `mcp.Client`), pinned `mcp>=2.3,<3`.
+- **CI results are read from the files, with no database.** JUnit XML, `run.json` and console
+  logs are the CI system's own output and are small, so `ci_triage` parses them on every call.
+  A database would only be a stale copy. (Lab data is different: it needs cleaning first.)
+- **Flaky vs regression is a rule, not a guess.** Per test, oldest run first: never failed =
+  stable; failed in every run since some run (2+) = regression, and that first failing run's
+  commit is the suspect; only the latest run failed = new_failure; failed, then passed again =
+  flaky; never passed = always_failing. The model gets the label and the evidence.
+- **Servers return logs verbatim; the gateway redacts.** One redaction rule set in one place
+  (phase 5) covers every department. Run 8's fake token is the test for it.
+- **Code locations are repo-relative** (`netlab/power.py:49`), parsed from tracebacks, so the
+  model can pass them straight to the knowledge server's search.
+- **Shared server plumbing in `servers/_mcp.py`:** domain errors to `ToolError`, and stdio or
+  HTTP startup with the host allow-list. Each server keeps only its tools.
 
 ## Architecture
 
@@ -43,7 +56,7 @@ Each server speaks MCP over streamable HTTP and runs in its own container (Docke
 | Server | Represents | Responsible for | Tools | Prompt |
 |---|---|---|---|---|
 | `knowledge` | Platform / DevX team | Index code and docs, search quality, citable sources | `search`, `read_file` | |
-| `ci_triage` | CI and test infrastructure team | Test results, logs, history (flaky vs regression) | `get_failed_tests`, `get_test_history`, `get_run_log` | `/triage` |
+| `ci_triage` | CI and test infrastructure team | Test results, logs, history (flaky vs regression) | `list_runs`, `get_failed_tests`, `get_test_history`, `get_run_log` | `/triage` |
 | `test_data` | Hardware validation / lab team | Header map → clean → validate → SQLite; read-only access | `ingest_inbox`, `list_runs`, `query_metrics`, `compare_runs` | `/summary` |
 
 **Gateway:** `registry.yaml` lists the servers. At startup it connects to each one, merges their
@@ -102,7 +115,7 @@ About 5½–6 focused days in total.
 | 0 | Setup ✅ | Layout, pyproject, ruff, pytest, compose skeleton, CI, README, CLAUDE.md | Lint and tests pass | ½ day |
 | 1 | Mock data ✅ | `scripts/make_data.py`: about 10 CI runs (JUnit + logs), about 10 lab runs (CSV), planted problems (below) | One command fills `data/`; a test checks the planted problems exist | ½ day |
 | 2 | test_data server ✅ | Header map, clean, validate, SQLite insert; tools and `/summary` | Inspector ingests data and compares a run with the baseline; unit and contract tests pass | 1 day |
-| 3 | ci_triage server | JUnit and log parsing; tools and `/triage` | Inspector shows failures and marks the flaky test | ½ day |
+| 3 | ci_triage server ✅ | JUnit and log parsing; tools and `/triage` | Inspector shows failures and marks the flaky test | ½ day |
 | 4 | knowledge server | Ingest and FTS5 search, then vectors + RRF, retrieval eval | `search` returns the right `file:line`; eval shows hybrid beats keyword-only | 1½ days |
 | 5 | Gateway | Registry, merged catalog, proxy; hooks: token auth + allow-list, secret redaction, audit log | Contract tests: blocked tool denied, secret redacted, every call logged | 1 day |
 | 6 | Integrate and demo | Compose for all 4 containers, `claude mcp add`, 10-question demo script, README diagram | From a clean clone, a failing CI run is explained correctly with sources | ½–1 day |

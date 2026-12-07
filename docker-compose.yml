@@ -21,3 +21,15 @@ services:
     # Published on localhost only until the gateway exists (phase 5); then internal only.
     ports:
       - "127.0.0.1:8103:8103"
+
+  ci-triage:
+    build: .
+    command: python -m servers.ci_triage.server
+    environment:
+      MCP_PORT: "8102"
+      MCP_ALLOWED_HOSTS: "ci-triage:*,localhost:*,127.0.0.1:*"
+      CI_RUNS_DIR: /data/ci_runs
+    volumes:
+      - ./data/ci_runs:/data/ci_runs:ro
+    ports:
+      - "127.0.0.1:8102:8102"

@@ -14,7 +14,7 @@ for which tools the server is meant to have before writing code.
 servers/<name>/
   __init__.py
   <domain>.py      # plain Python logic: parsing, SQL, search. No MCP imports here.
-  server.py        # thin MCP layer: FastMCP app, tools/resources/prompts call <domain>.py
+  server.py        # thin MCP layer: MCPServer app, tools/resources/prompts call <domain>.py
 tests/
   test_<name>_<domain>.py    # unit tests of the plain logic
   test_<name>_server.py      # contract tests through an MCP client session
@@ -30,14 +30,16 @@ Keep the MCP layer thin so the domain logic is testable without MCP.
 - Errors: an ordinary exception reaches the model only as "Error executing tool X" (the text
   stays in the server log). For expected errors the model must see, raise
   `mcp.server.mcpserver.exceptions.ToolError`. Keep the domain module MCP-free: raise its own
-  error type and convert it in server.py (see `_run` in servers/test_data/server.py).
+  error type and convert it with `servers._mcp.call` (see `_run` in any server.py).
 - Tests: `from mcp import Client`; `async with Client(mcp) as client:` connects in-process.
   Use `pytest.mark.anyio` with an `anyio_backend` fixture returning "asyncio".
   `result.is_error`, `result.structured_content`, `result.content[0].text`.
 - HTTP: `mcp.run("streamable-http", host=..., port=..., transport_security=...)`. Bound to
   0.0.0.0 the SDK disables host checks, so pass an allow-list from `MCP_ALLOWED_HOSTS`.
-- Copy `main()` from servers/test_data/server.py (env: MCP_TRANSPORT, MCP_HOST, MCP_PORT,
-  MCP_ALLOWED_HOSTS).
+- `main()` is one line: `servers._mcp.serve(mcp, default_port=...)` (env: MCP_TRANSPORT,
+  MCP_HOST, MCP_PORT, MCP_ALLOWED_HOSTS).
+- Tools returning a plain `dict` have no `structured_content`; clients read
+  `json.loads(result.content[0].text)` (see `payload()` in the server tests).
 
 ## Tool design (the LLM picks tools by reading these, so this matters most)
 

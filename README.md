@@ -27,7 +27,8 @@ ruff check . && ruff format --check . && pytest -q
 ```bash
 python scripts/make_data.py                 # synthetic CI runs and lab data into data/
 python -m servers.test_data.server          # test_data server over stdio
-docker compose up -d test-data              # or over HTTP: http://localhost:8103/mcp
+python -m servers.ci_triage.server          # ci_triage server over stdio
+docker compose up -d                        # or over HTTP: :8103 (test-data), :8102 (ci-triage)
 npx @modelcontextprotocol/inspector python -m servers.test_data.server   # browse it
 ```
 
@@ -42,7 +43,7 @@ Full plan, decisions and phase details: [docs/PLAN.md](docs/PLAN.md).
 - [x] Phase 0: setup
 - [x] Phase 1: mock data
 - [x] Phase 2: test-data server
-- [ ] Phase 3: ci-triage server
+- [x] Phase 3: ci-triage server
 - [ ] Phase 4: knowledge server
 - [ ] Phase 5: gateway
 - [ ] Phase 6: integrate and demo

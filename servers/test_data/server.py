@@ -13,10 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
+from servers._mcp import call, serve
 from servers.test_data import pipeline
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,14 +23,7 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
 def _run(fn: Callable[..., Any], *args: Any) -> Any:
-    """Call pipeline code; expected errors go back to the model with their message.
-
-    Any other exception is a crash: the SDK logs it and shows the model only a generic error.
-    """
-    try:
-        return fn(*args)
-    except pipeline.PipelineError as e:
-        raise ToolError(str(e)) from e
+    return call(fn, pipeline.PipelineError, *args)
 
 
 def _inbox() -> Path:
@@ -123,21 +115,7 @@ def summary(scope: str = "all runs") -> str:
 
 
 def main() -> None:
-    transport = os.environ.get("MCP_TRANSPORT", "stdio")
-    if transport == "stdio":
-        mcp.run()
-    else:
-        host = os.environ.get("MCP_HOST", "127.0.0.1")
-        port = int(os.environ.get("MCP_PORT", "8103"))
-        # Bound to 0.0.0.0 (Docker), the SDK turns host checks off, so list allowed hosts
-        # explicitly, e.g. MCP_ALLOWED_HOSTS="test-data:*,localhost:*".
-        allowed = [h for h in os.environ.get("MCP_ALLOWED_HOSTS", "").split(",") if h]
-        security = (
-            TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=allowed)
-            if allowed
-            else None
-        )
-        mcp.run("streamable-http", host=host, port=port, transport_security=security)
+    serve(mcp, default_port=8103)
 
 
 if __name__ == "__main__":
