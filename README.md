@@ -12,7 +12,7 @@ Claude Code / IDE ──► gateway :8000 ──► knowledge  (platform team: R
                                     └─► test_data  (lab team: measurements)
 ```
 
-All data is synthetic.
+All data is synthetic. Generate it with `python scripts/make_data.py` (writes `data/`).
 
 ## Development
 
@@ -27,7 +27,7 @@ ruff check . && ruff format --check . && pytest -q
 Full plan, decisions and phase details: [docs/PLAN.md](docs/PLAN.md).
 
 - [x] Phase 0: setup
-- [ ] Phase 1: mock data
+- [x] Phase 1: mock data
 - [ ] Phase 2: test-data server
 - [ ] Phase 3: ci-triage server
 - [ ] Phase 4: knowledge server

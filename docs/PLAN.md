@@ -93,7 +93,7 @@ About 5½–6 focused days in total.
 | # | Phase | Build | Done when | Time |
 |---|---|---|---|---|
 | 0 | Setup ✅ | Layout, pyproject, ruff, pytest, compose skeleton, CI, README, CLAUDE.md | Lint and tests pass | ½ day |
-| 1 | Mock data | `scripts/make_data.py`: about 10 CI runs (JUnit + logs), about 10 lab runs (CSV), planted problems (below) | One command fills `data/`; a test checks the planted problems exist | ½ day |
+| 1 | Mock data ✅ | `scripts/make_data.py`: about 10 CI runs (JUnit + logs), about 10 lab runs (CSV), planted problems (below) | One command fills `data/`; a test checks the planted problems exist | ½ day |
 | 2 | test_data server | Header map, clean, validate, SQLite insert; tools and `/summary` | Inspector ingests data and compares a run with the baseline; unit and contract tests pass | 1 day |
 | 3 | ci_triage server | JUnit and log parsing; tools and `/triage` | Inspector shows failures and marks the flaky test | ½ day |
 | 4 | knowledge server | Ingest and FTS5 search, then vectors + RRF, retrieval eval | `search` returns the right `file:line`; eval shows hybrid beats keyword-only | 1½ days |
@@ -112,9 +112,14 @@ order: vectors and RRF, then `/summary`, then the audit log.
 | One file in mW instead of dBm | lab run 9 | `test_data` validation rejects it |
 | `test_link_stable` fails randomly (flaky) | about 3 of 10 CI runs | `ci_triage.get_test_history` |
 | `test_output_power_threshold` fails from run 6 on (regression) | CI runs 6–10 | `ci_triage`, then `knowledge.search` |
+| A fake `LAB_API_TOKEN` is written to the console log | CI run 8 | gateway redaction (phase 5) |
 
-Open question: add a small sample codebase (`samples/netlab/`) so CI failures point at real
-code the knowledge server can cite.
+The regression's cause is findable: run 6's commit is "power: use flat output threshold for
+stricter screening", and `check_output_power` in `samples/netlab/netlab/power.py` ignores
+`threshold_at()`, which `samples/netlab/docs/power.md` says heat-soak screening must use.
+
+**Sample codebase:** `samples/netlab/` is the code under test. The generator reads its real test
+names and line numbers, so CI tracebacks point at code the knowledge server can cite.
 
 ## Out of scope (for now)
 
