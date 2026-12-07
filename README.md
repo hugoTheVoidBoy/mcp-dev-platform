@@ -24,6 +24,8 @@ ruff check . && ruff format --check . && pytest -q
 
 ## Status
 
+Full plan, decisions and phase details: [docs/PLAN.md](docs/PLAN.md).
+
 - [x] Phase 0: setup
 - [ ] Phase 1: mock data
 - [ ] Phase 2: test-data server

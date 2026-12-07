@@ -1,0 +1,98 @@
+# Plan
+
+## Goal
+
+A small mock of an internal AI developer platform built on MCP. Engineers connect their MCP
+client (e.g. Claude Code) to **one gateway**. Behind it, each "department" runs its own MCP
+server. The gateway merges their tools and enforces shared rules on every call.
+
+> Departments expose their data as MCP tools once; every engineer's AI assistant can use them
+> safely through one governed endpoint, so nobody rebuilds RAG, auth and guardrails per team.
+
+## Decisions
+
+- **MCP-based, no web UI.** MCP clients (Claude Code, IDEs) are the UI.
+- **The gateway does not call an LLM.** The client runs the model; the gateway provides tools,
+  data and rules.
+- **The engineer's local repo is handled by Claude Code itself.** The gateway adds what the
+  laptop does not have: CI results, lab data, history and org-wide code search.
+- **Each server owns its own data.** The gateway never reads another server's database.
+- **Security lives in the gateway** (it can't be bypassed); convenience lives client-side.
+- **Numbers go to SQL, text goes to the search index.** Measurements are queried, never embedded.
+- **All data is synthetic.**
+
+## Architecture
+
+```
+Claude Code / IDE ──► gateway :8000 ──► knowledge  :8101  platform team: RAG over code and docs
+  (MCP client)        auth, allow-list,├─► ci_triage :8102  CI team: test results and logs
+                      redaction, audit └─► test_data :8103  lab team: measurements
+```
+
+Each server speaks MCP over streamable HTTP and runs in its own container (Docker Compose).
+
+## Servers
+
+| Server | Represents | Responsible for | Tools | Prompt |
+|---|---|---|---|---|
+| `knowledge` | Platform / DevX team | Index code and docs, search quality, citable sources | `search`, `read_file` | |
+| `ci_triage` | CI and test infrastructure team | Test results, logs, history (flaky vs regression) | `get_failed_tests`, `get_test_history`, `get_run_log` | `/triage` |
+| `test_data` | Hardware validation / lab team | Header map → clean → validate → SQLite; read-only access | `ingest_inbox`, `query_metrics`, `compare_runs` | `/summary` |
+
+**Gateway:** `registry.yaml` lists the servers. At startup it connects to each one, merges their
+tools under a prefix (`ci_triage.get_failed_tests`), and on every call runs:
+auth → allow-list → pre-call hooks → forward → post-call hooks → audit log.
+
+## RAG (knowledge server)
+
+1. **Ingest:** walk mounted repos, chunk by structure (Python `ast` per function, Markdown per
+   heading), store in SQLite. Incremental by file hash.
+2. **Search:** keyword search (FTS5, BM25) first; then add vectors (sqlite-vec) and merge both
+   rankings with Reciprocal Rank Fusion.
+3. **Results** carry source IDs (`path:start-end`) so answers can cite them.
+4. **Eval:** about 15 questions, recall@5, keyword-only vs hybrid.
+
+## Phases
+
+About 5½–6 focused days in total.
+
+| # | Phase | Build | Done when | Time |
+|---|---|---|---|---|
+| 0 | Setup ✅ | Layout, pyproject, ruff, pytest, compose skeleton, CI, README, CLAUDE.md | Lint and tests pass | ½ day |
+| 1 | Mock data | `scripts/make_data.py`: about 10 CI runs (JUnit + logs), about 10 lab runs (CSV), planted problems (below) | One command fills `data/`; a test checks the planted problems exist | ½ day |
+| 2 | test_data server | Header map, clean, validate, SQLite insert; tools and `/summary` | Inspector ingests data and compares a run with the baseline; unit and contract tests pass | 1 day |
+| 3 | ci_triage server | JUnit and log parsing; tools and `/triage` | Inspector shows failures and marks the flaky test | ½ day |
+| 4 | knowledge server | Ingest and FTS5 search, then vectors + RRF, retrieval eval | `search` returns the right `file:line`; eval shows hybrid beats keyword-only | 1½ days |
+| 5 | Gateway | Registry, merged catalog, proxy; hooks: token auth + allow-list, secret redaction, audit log | Contract tests: blocked tool denied, secret redacted, every call logged | 1 day |
+| 6 | Integrate and demo | Compose for all 4 containers, `claude mcp add`, 10-question demo script, README diagram | From a clean clone, a failing CI run is explained correctly with sources | ½–1 day |
+
+**If time runs short:** phases 0–3, then 5 without hooks, then 6, keyword search only. Cut in this
+order: vectors and RRF, then `/summary`, then the audit log.
+
+### Phase 1 planted problems
+
+| Problem | Where | Found by |
+|---|---|---|
+| Output power drops when temperature passes 70 °C | lab run 7 | `test_data.compare_runs` |
+| Two header versions: v1 `Pin_dBm`, v2 `Input Power (dBm)` | half the lab files each | `test_data` header map |
+| One file in mW instead of dBm | lab run 9 | `test_data` validation rejects it |
+| `test_link_stable` fails randomly (flaky) | about 3 of 10 CI runs | `ci_triage.get_test_history` |
+| `test_output_power_threshold` fails from run 6 on (regression) | CI runs 6–10 | `ci_triage`, then `knowledge.search` |
+
+Open question: add a small sample codebase (`samples/netlab/`) so CI failures point at real
+code the knowledge server can cite.
+
+## Out of scope (for now)
+
+Web UI, a change-impact server, CI integration (auto-triage on failed jobs), real login.
+
+## Later: phase 7, Claude Code plugin (about 1 day)
+
+Ship one Claude Code plugin that bundles:
+- **The gateway connection** (MCP config).
+- **Skills** (know-how the model follows): `ci-triage` (investigation order and report format),
+  `lab-data-analysis` (always compare to a baseline, check units).
+- **Hooks** (code that always runs): `SessionStart` adds the current branch and its latest CI
+  run ID to the context; `UserPromptSubmit` redacts secrets before they leave the laptop.
+
+Rule: security in the gateway (server side), convenience and consistency in the plugin (client side).
