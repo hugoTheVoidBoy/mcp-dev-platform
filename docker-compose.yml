@@ -33,3 +33,17 @@ services:
       - ./data/ci_runs:/data/ci_runs:ro
     ports:
       - "127.0.0.1:8102:8102"
+
+  knowledge:
+    build: .
+    command: python -m servers.knowledge.server
+    environment:
+      MCP_PORT: "8101"
+      MCP_ALLOWED_HOSTS: "knowledge:*,localhost:*,127.0.0.1:*"
+      KNOWLEDGE_REPOS: "netlab=/repos/netlab"
+      KNOWLEDGE_DB: /data/db/knowledge.db
+    volumes:
+      - ./samples/netlab:/repos/netlab:ro
+      - ./data/db:/data/db
+    ports:
+      - "127.0.0.1:8101:8101"

@@ -1,0 +1,76 @@
+# Retrieval eval for the knowledge server over samples/netlab.
+# expect: any of these path:line hits counts (a result hits if it is that file and its line
+# range contains the line). type: exact = the question uses the code's own words;
+# paraphrase = it does not (where keyword search is expected to struggle).
+questions:
+  - q: Where is the output power screening check implemented?
+    expect: [netlab/power.py:46]
+    type: exact
+  - q: Why do healthy ports fail screening when the chamber is hot?
+    expect: [docs/power.md:13]
+    type: paraphrase
+  - q: What is the minimum allowed output power at 72.5 C?
+    expect: [netlab/power.py:42, docs/power.md:11]
+    type: exact
+  - q: How much does the laser lose for every degree it warms up?
+    expect: [netlab/power.py:9, docs/power.md:9]
+    type: paraphrase
+  - q: How do I convert milliwatts to dBm?
+    expect: [netlab/power.py:25]
+    type: exact
+  - q: Which port speeds are allowed in a config file?
+    expect: [netlab/config.py:11, docs/bench.md:22]
+    type: exact
+  - q: How long can a link take to settle before it times out?
+    expect: [netlab/link.py:6, netlab/link.py:33, docs/bench.md:15]
+    type: exact
+  - q: What happens if the signal keeps fluctuating after a port is turned on?
+    expect: [netlab/link.py:33, docs/bench.md:15, tests/test_link.py:6]
+    type: paraphrase
+  - q: How do I run the tests that need lab hardware?
+    expect: [docs/bench.md:5, conftest.py:10]
+    type: exact
+  - q: Why are some tests skipped on my laptop?
+    expect: [conftest.py:1, conftest.py:11, docs/bench.md:5]
+    type: paraphrase
+  - q: What does a negative link margin mean?
+    expect: [netlab/power.py:55, docs/power.md:19]
+    type: exact
+  - q: How weak a signal can the far end still decode?
+    expect: [netlab/power.py:12, docs/power.md:19]
+    type: paraphrase
+  - q: What output should a good port show during heat soak?
+    expect: [docs/bench.md:10]
+    type: exact
+  - q: A reading of 25 dBm looks impossible, what went wrong?
+    expect: [docs/power.md:25]
+    type: paraphrase
+  - q: How are comments handled when parsing port configuration?
+    expect: [netlab/config.py:19, tests/test_config.py:24]
+    type: exact
+  - q: Which error is raised when a port is too weak to pass?
+    expect: [netlab/power.py:16, netlab/power.py:46]
+    type: paraphrase
+  - q: How is amplifier gain computed?
+    expect: [netlab/power.py:32]
+    type: exact
+  # Thermal and troubleshooting docs: similar words ("threshold", "temperature", "screening")
+  # about different topics, so keyword search has look-alike chunks to rank past.
+  - q: At what board temperature does the bench shut a port down?
+    expect: [netlab/thermal.py:6, docs/thermal.md:12]
+    type: exact
+  - q: How fast do the fans spin as the board warms up?
+    expect: [netlab/thermal.py:42, docs/thermal.md:18]
+    type: paraphrase
+  - q: How long does the chamber take to reach heat soak?
+    expect: [docs/thermal.md:5, netlab/thermal.py:48]
+    type: exact
+  - q: A port fails screening at room temperature, what should I check?
+    expect: [docs/troubleshooting.md:5]
+    type: exact
+  - q: The meter value slowly creeps during a long test, why?
+    expect: [docs/troubleshooting.md:23]
+    type: paraphrase
+  - q: The board got too hot and the port turned itself off, what now?
+    expect: [docs/troubleshooting.md:11, docs/thermal.md:12, netlab/thermal.py:36]
+    type: paraphrase

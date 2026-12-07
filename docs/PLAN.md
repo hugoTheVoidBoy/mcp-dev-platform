@@ -38,6 +38,23 @@ server. The gateway merges their tools and enforces shared rules on every call.
   (phase 5) covers every department. Run 8's fake token is the test for it.
 - **Code locations are repo-relative** (`netlab/power.py:49`), parsed from tracebacks, so the
   model can pass them straight to the knowledge server's search.
+- **Local embedding model, baked into the image.** fastembed + bge-small (ONNX, CPU, no PyTorch,
+  no API key). Downloaded at image build; containers run with `HF_HUB_OFFLINE=1`, so the
+  knowledge server needs no internet and code never leaves the platform.
+- **Vectors as BLOBs in SQLite, exact cosine in numpy, not sqlite-vec.** No native extension
+  and exact results; brute force is fine to about 100k chunks. Beyond that, an ANN index.
+- **`read_file` reads only indexed files.** An allow-list from the index, not path checks, so
+  no traversal and no reading files the indexer skipped (secrets).
+- **Search terms are quoted before FTS5** (`"power" OR "threshold"`), so query text can never be
+  FTS syntax.
+- **The netlab corpus was extended with look-alike content** (`netlab/thermal.py`,
+  `docs/thermal.md`, `docs/troubleshooting.md`, `tests/test_thermal.py`). With only 39 chunks,
+  a broad keyword search found every answer in its top 5, so the eval could not tell the
+  methods apart. The new files reuse the same words ("threshold", "temperature", "screening")
+  for other topics, as a real org's docs do. Planted problems are unchanged; CI runs now have
+  12 tests.
+- **Unit tests use a hash embedder; the eval test uses the real model** as a regression floor
+  (CI caches the model).
 - **Shared server plumbing in `servers/_mcp.py`:** domain errors to `ToolError`, and stdio or
   HTTP startup with the host allow-list. Each server keeps only its tools.
 
@@ -55,7 +72,7 @@ Each server speaks MCP over streamable HTTP and runs in its own container (Docke
 
 | Server | Represents | Responsible for | Tools | Prompt |
 |---|---|---|---|---|
-| `knowledge` | Platform / DevX team | Index code and docs, search quality, citable sources | `search`, `read_file` | |
+| `knowledge` | Platform / DevX team | Index code and docs, search quality, citable sources | `search`, `read_file`, `reindex`; resource `knowledge://repos` | |
 | `ci_triage` | CI and test infrastructure team | Test results, logs, history (flaky vs regression) | `list_runs`, `get_failed_tests`, `get_test_history`, `get_run_log` | `/triage` |
 | `test_data` | Hardware validation / lab team | Header map → clean → validate → SQLite; read-only access | `ingest_inbox`, `list_runs`, `query_metrics`, `compare_runs` | `/summary` |
 
@@ -99,12 +116,18 @@ and safe. Full control over answers would need a server-side agent that calls th
 
 ## RAG (knowledge server)
 
-1. **Ingest:** walk mounted repos, chunk by structure (Python `ast` per function, Markdown per
-   heading), store in SQLite. Incremental by file hash.
-2. **Search:** keyword search (FTS5, BM25) first; then add vectors (sqlite-vec) and merge both
-   rankings with Reciprocal Rank Fusion.
-3. **Results** carry source IDs (`path:start-end`) so answers can cite them.
-4. **Eval:** about 15 questions, recall@5, keyword-only vs hybrid.
+1. **Ingest:** walk mounted repos, chunk by structure (Python `ast` per function or class, plus
+   one module-level chunk for docstrings and constants; Markdown per heading), store in SQLite.
+   Incremental by file hash; hidden folders and secret-looking files (`.env`, `*.key`) are skipped.
+2. **Embed:** `BAAI/bge-small-en-v1.5` through fastembed (ONNX on CPU, 384 dimensions, 65 MB).
+3. **Search:** keyword (FTS5, BM25, title weighted 4x) and vector (cosine) rankings, top 20
+   each, merged with Reciprocal Rank Fusion (k = 60). Each result shows both ranks.
+4. **Results** carry source IDs (`netlab:netlab/power.py:45-51`) so answers can cite them.
+5. **Eval:** 23 questions in `evals/questions.yaml` (exact wording vs paraphrase), recall@1,
+   recall@5 and MRR per mode. `python evals/run_eval.py --write` updates `evals/results.md`.
+   Result: hybrid ranks the right chunk first more often than keyword (recall@1 0.83 vs 0.65,
+   MRR 0.88 vs 0.80); keyword keeps recall@5 at 1.00 vs 0.96 because both hybrid and vector
+   miss one paraphrase. The model reads the top results first, so recall@1 and MRR matter most.
 
 ## Phases
 
@@ -116,7 +139,7 @@ About 5½–6 focused days in total.
 | 1 | Mock data ✅ | `scripts/make_data.py`: about 10 CI runs (JUnit + logs), about 10 lab runs (CSV), planted problems (below) | One command fills `data/`; a test checks the planted problems exist | ½ day |
 | 2 | test_data server ✅ | Header map, clean, validate, SQLite insert; tools and `/summary` | Inspector ingests data and compares a run with the baseline; unit and contract tests pass | 1 day |
 | 3 | ci_triage server ✅ | JUnit and log parsing; tools and `/triage` | Inspector shows failures and marks the flaky test | ½ day |
-| 4 | knowledge server | Ingest and FTS5 search, then vectors + RRF, retrieval eval | `search` returns the right `file:line`; eval shows hybrid beats keyword-only | 1½ days |
+| 4 | knowledge server ✅ | Ingest and FTS5 search, then vectors + RRF, retrieval eval | `search` returns the right `file:line`; eval shows hybrid beats keyword-only on recall@1 and MRR | 1½ days |
 | 5 | Gateway | Registry, merged catalog, proxy; hooks: token auth + allow-list, secret redaction, audit log | Contract tests: blocked tool denied, secret redacted, every call logged | 1 day |
 | 6 | Integrate and demo | Compose for all 4 containers, `claude mcp add`, 10-question demo script, README diagram | From a clean clone, a failing CI run is explained correctly with sources | ½–1 day |
 
@@ -139,7 +162,8 @@ stricter screening", and `check_output_power` in `samples/netlab/netlab/power.py
 `threshold_at()`, which `samples/netlab/docs/power.md` says heat-soak screening must use.
 
 **Sample codebase:** `samples/netlab/` is the code under test. The generator reads its real test
-names and line numbers, so CI tracebacks point at code the knowledge server can cite.
+names and line numbers, so CI tracebacks point at code the knowledge server can cite. The
+thermal module and the troubleshooting doc are deliberate look-alikes for the retrieval eval.
 
 ## Out of scope (for now)
 

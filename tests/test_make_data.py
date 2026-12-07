@@ -41,7 +41,7 @@ def test_junit_matches_sample_suite(data: Path) -> None:
     root = ET.parse(data / "ci_runs" / "run_001" / "junit.xml").getroot()
     names = {case.get("name") for case in root.iter("testcase")}
     assert names == {t.name for t in md.discover_tests()}
-    assert len(names) == 8
+    assert {md.REGRESSION_TEST, md.FLAKY_TEST} <= names
 
 
 def test_regression_from_run_6(data: Path) -> None:

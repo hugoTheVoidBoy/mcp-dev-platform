@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "MCP gateway that gives AI assistants governed access to CI results, lab data, and code search."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["mcp>=2.3,<3", "pyyaml>=6"]
+dependencies = ["mcp>=2.3,<3", "pyyaml>=6", "fastembed>=0.9,<1", "numpy>=1.26"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]

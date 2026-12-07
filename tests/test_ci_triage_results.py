@@ -1,5 +1,6 @@
 """Unit tests: CI results parsing and classification, on freshly generated data."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -70,7 +71,7 @@ def test_classify(statuses: list[str], kind: str) -> None:
 
 def test_run_log_for_one_test(runs: Path) -> None:
     log = r.get_run_log(runs, "run_002", test_name=md.FLAKY_TEST, context=0)
-    assert log["lines"][0].endswith(f"::{md.FLAKY_TEST} FAILED (5.04s)")
+    assert re.search(rf"::{md.FLAKY_TEST} FAILED \(\d+\.\d+s\)$", log["lines"][0])
     assert any("LinkTimeout" in line for line in log["lines"])
     [source] = log["sources"]
     assert source.startswith("ci_runs/run_002/console.log:")

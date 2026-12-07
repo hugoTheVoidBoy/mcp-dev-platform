@@ -10,7 +10,9 @@ Each layer catches a different kind of problem, from cheapest to most realistic.
 | 4. HTTP in Docker | The server as deployed, over streamable HTTP | `docker compose up -d <service>` + `mcp.Client(url)` | no |
 | 5. Real MCP host | Claude Code using the tools through the gateway (phase 6) | `claude mcp add ...` | no |
 
-Run layers 1 and 2 with `pytest -q`. They use data from `scripts/make_data.generate(tmp_path)`,
+Run layers 1 and 2 with `pytest -q`. The knowledge tests use a hash embedder (fast, offline)
+except `tests/test_knowledge_eval.py`, which runs the retrieval eval with the real model and
+fails if recall@5 or MRR drops below a floor. They use data from `scripts/make_data.generate(tmp_path)`,
 so they never depend on your local `data/` folder.
 
 ## MCP Inspector
@@ -29,7 +31,7 @@ npx @modelcontextprotocol/inspector python -m servers.test_data.server
 |---|---|---|
 | Tools | Each tool's name, description and input form; run it and see the raw result | `compare_runs` with `run_id = lab_007` returns the thermal rollover summary |
 | Prompts | Each prompt and the text it produces | `summary` shows the instructions the model would get |
-| Resources | Data the server exposes for reading | (knowledge server, phase 4) |
+| Resources | Data the server exposes for reading | `knowledge://repos` lists indexed repos and chunk counts |
 | History | Every request and response | Exactly what was sent when something fails |
 
 Why use it:
