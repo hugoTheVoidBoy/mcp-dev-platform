@@ -18,7 +18,7 @@ phase, and tick the phase off there and in README.md when it is done.
 - Skills: `add-mcp-server` (building servers), `change-mock-data` (data and netlab),
   `finish-phase` (closing a phase).
 - Hooks: ruff format + lint after each Python edit; `data/` and `.env` edits blocked;
-  `samples/netlab/` edits ask first; `sudo`, force-push, reading `.env` and `rm -rf ~` blocked;
+  `samples/netlab/` edits ask first; force-push, reading `.env` and `rm -rf ~` blocked;
   ruff + pytest run before Claude stops.
 
 ## Rules

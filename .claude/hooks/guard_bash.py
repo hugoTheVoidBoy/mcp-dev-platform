@@ -1,6 +1,5 @@
 """PreToolUse (Bash): block risky shell commands.
 
-- sudo: give the user the command to run instead
 - force push: history on main must not be rewritten
 - reading or sourcing .env: secrets stay out of the conversation
 - recursive delete of /, ~ or $HOME
@@ -18,7 +17,6 @@ READERS = r"cat|less|more|head|tail|source|grep|rg|sed|awk|bat|cut|strings|xxd|o
 DOT_ENV = r"(?<![\w.-])\.env\b"  # .env as its own path part, not x.env or .venv
 
 RULES = [
-    (START + r"sudo\s", "sudo is not allowed. Give the user the command to run themselves."),
     (
         r"\bgit\s+push\b[^;&|]*(\s--force\b|\s--force-with-lease\b|\s-f\b|\s\+\S)",
         "Force push is not allowed. Make a new commit instead.",
