@@ -3,4 +3,21 @@
 #   ci-triage  :8102  (phase 3)
 #   knowledge  :8101  (phase 4)
 #   gateway    :8000  (phase 5, the only port exposed to clients)
-services: {}
+#
+# Generate data first: python scripts/make_data.py
+
+services:
+  test-data:
+    build: .
+    command: python -m servers.test_data.server
+    environment:
+      MCP_PORT: "8103"
+      MCP_ALLOWED_HOSTS: "test-data:*,localhost:*,127.0.0.1:*"
+      TEST_DATA_INBOX: /data/lab_inbox
+      TEST_DATA_DB: /data/db/testdata.db
+    volumes:
+      - ./data/lab_inbox:/data/lab_inbox:ro
+      - ./data/db:/data/db
+    # Published on localhost only until the gateway exists (phase 5); then internal only.
+    ports:
+      - "127.0.0.1:8103:8103"

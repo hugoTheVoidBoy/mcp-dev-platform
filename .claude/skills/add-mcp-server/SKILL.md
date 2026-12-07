@@ -22,6 +22,23 @@ tests/
 
 Keep the MCP layer thin so the domain logic is testable without MCP.
 
+## MCP SDK 2.x (pinned `mcp>=2.3,<3`; v1 examples online are out of date)
+
+- Server: `from mcp.server.mcpserver import MCPServer` (FastMCP was renamed). Decorators
+  `@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))`, `@mcp.prompt()`.
+  Types: `from mcp.types import ToolAnnotations`.
+- Errors: an ordinary exception reaches the model only as "Error executing tool X" (the text
+  stays in the server log). For expected errors the model must see, raise
+  `mcp.server.mcpserver.exceptions.ToolError`. Keep the domain module MCP-free: raise its own
+  error type and convert it in server.py (see `_run` in servers/test_data/server.py).
+- Tests: `from mcp import Client`; `async with Client(mcp) as client:` connects in-process.
+  Use `pytest.mark.anyio` with an `anyio_backend` fixture returning "asyncio".
+  `result.is_error`, `result.structured_content`, `result.content[0].text`.
+- HTTP: `mcp.run("streamable-http", host=..., port=..., transport_security=...)`. Bound to
+  0.0.0.0 the SDK disables host checks, so pass an allow-list from `MCP_ALLOWED_HOSTS`.
+- Copy `main()` from servers/test_data/server.py (env: MCP_TRANSPORT, MCP_HOST, MCP_PORT,
+  MCP_ALLOWED_HOSTS).
+
 ## Tool design (the LLM picks tools by reading these, so this matters most)
 
 - Name tools `verb_noun` in snake_case: `get_failed_tests`, `query_metrics`, `compare_runs`.
@@ -33,6 +50,9 @@ Keep the MCP layer thin so the domain logic is testable without MCP.
   `{"source": "data/ci_runs/run_006/junit.xml", ...}` or `"path:start-end"` for code.
 - Read-only by default. A tool that writes (e.g. `ingest_inbox`) says so in its description.
 - Errors: raise with a clear message ("unknown run_id run_999; valid: run_001..run_010").
+- Prefer structured parameters (run_id, columns from an allow-list, ranges) over raw SQL.
+- Validation rejects bad DATA (impossible values, unit mix-ups), never bad RESULTS: a failing
+  measurement is exactly what users need to see.
 
 ## Data ownership
 
@@ -62,8 +82,11 @@ next free port (8104, ...).
 
 ## Wiring
 
-- Add the dependency once: `mcp` in pyproject `dependencies`.
-- Add a service to `docker-compose.yml` (internal network only; only the gateway is exposed).
+- Dependencies are in pyproject (`mcp`, `pyyaml`); add new ones there.
+- Add a service to `docker-compose.yml` using the shared Dockerfile (non-root user) with
+  `command: python -m servers.<name>.server`, its port, `MCP_ALLOWED_HOSTS` and data volumes
+  (inputs read-only). Internal network only once the gateway exists; only the gateway is exposed.
+- HTTP check: `docker compose up -d <service>`, then `Client("http://localhost:<port>/mcp")`.
 - Add an entry to `registry.yaml` once the gateway exists (phase 5).
 - Manual check: `npx @modelcontextprotocol/inspector python -m servers.<name>.server`.
 

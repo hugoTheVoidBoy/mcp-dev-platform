@@ -20,6 +20,13 @@ server. The gateway merges their tools and enforces shared rules on every call.
 - **Security lives in the gateway** (it can't be bypassed); convenience lives client-side.
 - **Numbers go to SQL, text goes to the search index.** Measurements are queried, never embedded.
 - **All data is synthetic.**
+- **Validation rejects bad data, never bad results.** Impossible values or unit mix-ups (mW under
+  a dBm header) reject a run; a port that loses power when hot is a real result and is loaded.
+- **Structured query tools, not raw SQL.** `query_metrics` takes a run ID, an allow-listed set of
+  columns and ranges; every query connection is read-only.
+- **Expected errors reach the model, crashes do not.** Servers raise MCP `ToolError` with a clear
+  message (e.g. the valid run IDs); unexpected exceptions stay in the server log.
+- **MCP Python SDK 2.x** (`MCPServer`, `mcp.Client`), pinned `mcp>=2.3,<3`.
 
 ## Architecture
 
@@ -37,7 +44,7 @@ Each server speaks MCP over streamable HTTP and runs in its own container (Docke
 |---|---|---|---|---|
 | `knowledge` | Platform / DevX team | Index code and docs, search quality, citable sources | `search`, `read_file` | |
 | `ci_triage` | CI and test infrastructure team | Test results, logs, history (flaky vs regression) | `get_failed_tests`, `get_test_history`, `get_run_log` | `/triage` |
-| `test_data` | Hardware validation / lab team | Header map → clean → validate → SQLite; read-only access | `ingest_inbox`, `query_metrics`, `compare_runs` | `/summary` |
+| `test_data` | Hardware validation / lab team | Header map → clean → validate → SQLite; read-only access | `ingest_inbox`, `list_runs`, `query_metrics`, `compare_runs` | `/summary` |
 
 **Gateway:** `registry.yaml` lists the servers. At startup it connects to each one, merges their
 tools under a prefix (`ci_triage.get_failed_tests`), and on every call runs:
@@ -94,7 +101,7 @@ About 5½–6 focused days in total.
 |---|---|---|---|---|
 | 0 | Setup ✅ | Layout, pyproject, ruff, pytest, compose skeleton, CI, README, CLAUDE.md | Lint and tests pass | ½ day |
 | 1 | Mock data ✅ | `scripts/make_data.py`: about 10 CI runs (JUnit + logs), about 10 lab runs (CSV), planted problems (below) | One command fills `data/`; a test checks the planted problems exist | ½ day |
-| 2 | test_data server | Header map, clean, validate, SQLite insert; tools and `/summary` | Inspector ingests data and compares a run with the baseline; unit and contract tests pass | 1 day |
+| 2 | test_data server ✅ | Header map, clean, validate, SQLite insert; tools and `/summary` | Inspector ingests data and compares a run with the baseline; unit and contract tests pass | 1 day |
 | 3 | ci_triage server | JUnit and log parsing; tools and `/triage` | Inspector shows failures and marks the flaky test | ½ day |
 | 4 | knowledge server | Ingest and FTS5 search, then vectors + RRF, retrieval eval | `search` returns the right `file:line`; eval shows hybrid beats keyword-only | 1½ days |
 | 5 | Gateway | Registry, merged catalog, proxy; hooks: token auth + allow-list, secret redaction, audit log | Contract tests: blocked tool denied, secret redacted, every call logged | 1 day |

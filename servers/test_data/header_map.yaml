@@ -1,0 +1,36 @@
+# Lab test protocols: raw column names -> canonical columns.
+# A new protocol version is a new entry here, not a code change.
+#
+# Canonical columns: time, input_power_dbm, output_power_dbm, temp_c
+# time_format: iso (timestamps) or seconds (seconds since start)
+
+protocols:
+  v1:
+    time_format: iso
+    power:
+      Timestamp: time
+      Pin_dBm: input_power_dbm
+      Pout_dBm: output_power_dbm
+    temp:
+      Timestamp: time
+      Temp_C: temp_c
+
+  v2:
+    time_format: seconds
+    power:
+      "Time (s)": time
+      "Input Power (dBm)": input_power_dbm
+      "Output Power (dBm)": output_power_dbm
+    temp:
+      "Time (s)": time
+      "Temperature (C)": temp_c
+
+# Validation limits for a run to be loaded. They catch bad DATA (impossible values, a file
+# recorded in mW under a dBm header), never bad RESULTS: a port whose power or gain drops is
+# a real failure the lab must see, so the lower limits are wide.
+limits:
+  input_power_dbm: [-10.0, 10.0]
+  output_power_dbm: [-10.0, 20.0]
+  gain_db: [-10.0, 15.0]
+  temp_c: [-40.0, 125.0]
+  min_samples: 10

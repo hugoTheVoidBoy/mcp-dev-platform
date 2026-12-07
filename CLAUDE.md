@@ -5,6 +5,7 @@ Small and simple: an interview demo, not production. No web UI; MCP clients are 
 
 **Plan, decisions and phase status: [docs/PLAN.md](docs/PLAN.md).** Read it before starting a
 phase, and tick the phase off there and in README.md when it is done.
+Testing layers and the MCP Inspector: [docs/TESTING.md](docs/TESTING.md).
 
 ## Layout
 - `gateway/`: MCP server facing clients; proxies to department servers listed in `registry.yaml`.

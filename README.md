@@ -22,13 +22,26 @@ pip install -e ".[dev]"
 ruff check . && ruff format --check . && pytest -q
 ```
 
+## Run
+
+```bash
+python scripts/make_data.py                 # synthetic CI runs and lab data into data/
+python -m servers.test_data.server          # test_data server over stdio
+docker compose up -d test-data              # or over HTTP: http://localhost:8103/mcp
+npx @modelcontextprotocol/inspector python -m servers.test_data.server   # browse it
+```
+
+The last line starts the **MCP Inspector**, a web page for calling a server's tools and prompts by
+hand with no LLM (like Postman for MCP). It needs Node.js installed inside WSL. Testing layers and
+Inspector details: [docs/TESTING.md](docs/TESTING.md).
+
 ## Status
 
 Full plan, decisions and phase details: [docs/PLAN.md](docs/PLAN.md).
 
 - [x] Phase 0: setup
 - [x] Phase 1: mock data
-- [ ] Phase 2: test-data server
+- [x] Phase 2: test-data server
 - [ ] Phase 3: ci-triage server
 - [ ] Phase 4: knowledge server
 - [ ] Phase 5: gateway
