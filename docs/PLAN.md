@@ -13,7 +13,7 @@ server. The gateway merges their tools and enforces shared rules on every call.
 
 - **MCP-based, no web UI.** MCP clients (Claude Code, IDEs) are the UI.
 - **The gateway does not call an LLM.** The client runs the model; the gateway provides tools,
-  data and rules.
+  data and rules. See [How the LLM works](#how-the-llm-works).
 - **The engineer's local repo is handled by Claude Code itself.** The gateway adds what the
   laptop does not have: CI results, lab data, history and org-wide code search.
 - **Each server owns its own data.** The gateway never reads another server's database.
@@ -42,6 +42,40 @@ Each server speaks MCP over streamable HTTP and runs in its own container (Docke
 **Gateway:** `registry.yaml` lists the servers. At startup it connects to each one, merges their
 tools under a prefix (`ci_triage.get_failed_tests`), and on every call runs:
 auth → allow-list → pre-call hooks → forward → post-call hooks → audit log.
+
+## How the LLM works
+
+The LLM is **not in our code**. It runs inside the engineer's MCP client (Claude Code calling
+Claude). Our project provides **tools, data and rules**; the LLM does the reasoning and writes
+the answer.
+
+```
+Engineer ─► Claude Code ─► Claude (LLM): reads question + our tool list, picks a tool call
+                 ▲                        │
+                 │            MCP call ─► gateway (auth → allow-list → forward → redact → audit)
+                 │                        ─► department server runs the tool, returns evidence
+                 └──── result back to the LLM; it calls more tools or writes the cited answer
+```
+
+| Part | Who |
+|---|---|
+| Understanding the question, choosing tools and their order | LLM (client side) |
+| Running tools: parse JUnit, query SQL, search code | Our servers |
+| Rules on every call | Our gateway |
+| Retrieval (the "R" in RAG) | Our knowledge server |
+| Generation (the "G" in RAG) | LLM |
+
+The only model in our backend is the small local **embedding model** (phase 4), used for search.
+
+**How we steer the LLM without calling it:** clear tool names and descriptions (the main
+lever), focused tool results with source IDs to cite, MCP prompts (`/triage`, `/summary`), and
+later the phase 7 skills.
+
+**Why:** model-agnostic (any MCP client or model), no LLM cost or API keys on the server.
+**Trade-off:** the gateway sees tool calls, never the final answer, so it cannot verify
+citations after the fact; it can only make sure the evidence it returns is correct, labelled
+and safe. Full control over answers would need a server-side agent that calls the LLM itself
+(a possible extension, not planned).
 
 ## RAG (knowledge server)
 
